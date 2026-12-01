@@ -37,7 +37,7 @@ def get_url():
     db = os.getenv("POSTGRES_DB", "app")
 
 
-    return f"postgresql://{user}:{password}@{server}/{db}"
+    return f"postgresql+psycopg2://{user}:{password}@{server}/{db}"
 
 
 def run_migrations_offline():

@@ -2,7 +2,7 @@ import asyncio
 from datetime import datetime, timedelta
 from typing import List
 
-from aiopath import AsyncPath
+from anyio import Path as AsyncPath
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 

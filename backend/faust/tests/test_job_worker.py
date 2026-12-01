@@ -93,7 +93,7 @@ async def test_render_file_transfer_script(mocker, perlmutter_machine):
     assert "#SBATCH --time=02:00:00" in script
     assert f"#SBATCH --qos={m_obj.qos}" in script
     assert "@arina-linux:/mnt/data/file.h5" in script
-    assert "-z -f -V -s" in script
+    assert "-n -z -f -V -s" in script
 
 
 @pytest.mark.asyncio

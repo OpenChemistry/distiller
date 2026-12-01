@@ -7,7 +7,6 @@ COPY ./requirements.txt /app/
 RUN pip install --no-cache-dir -r /app/requirements.txt
 
 COPY ./app /app/app
-COPY ./.env /app/
 COPY ./alembic /app/alembic
 COPY ./alembic.ini /app/
 

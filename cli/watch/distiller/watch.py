@@ -4,7 +4,6 @@ import platform
 import re
 import signal
 import sys
-import threading
 from datetime import datetime
 from logging.handlers import RotatingFileHandler
 from signal import Signals
@@ -115,36 +114,14 @@ async def get_microscope_id(name: str) -> int:
 
         return microscope.id
 
-def _stop_observer_sync(observer: Observer) -> None:
+def _stop_observer(observer: Observer) -> None:
+    logger.info("Stopping observer.")
     try:
         observer.stop()
         observer.join(timeout=5.0)
     except Exception:
         logger.exception("Error stopping observer.")
-
-
-async def _stop_observer(
-    observer: Observer,
-    loop: asyncio.AbstractEventLoop,
-    timeout: float = 5.0,
-) -> None:
-    if observer is None or not observer.is_alive():
-        return
-    logger.info("Stopping observer.")
-    done_event = asyncio.Event()
-
-    def _worker():
-        try:
-            _stop_observer_sync(observer)
-        finally:
-            if not loop.is_closed():
-                loop.call_soon_threadsafe(done_event.set)
-
-    thread = threading.Thread(target=_worker, daemon=True)
-    thread.start()
-    try:
-        await asyncio.wait_for(done_event.wait(), timeout=timeout)
-    except asyncio.TimeoutError:
+    if observer.is_alive():
         logger.warning("Observer cleanup timed out.")
 
 
@@ -157,7 +134,7 @@ async def shutdown(
         logger.info(f"Received exit signal {Signals(signal).name}...")
 
     if observer is not None and observer.is_alive():
-        await _stop_observer(observer, loop, timeout=5.0)
+        _stop_observer(observer)
 
     tasks = [t for t in asyncio.all_tasks(loop) if t is not asyncio.current_task()]
     if tasks:

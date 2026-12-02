@@ -31,7 +31,6 @@ def test_linux_file_selection():
     [
         {"transport": "sftp"},
         {"transport": "bbcp"},
-        {"host": "windows"},
         {"sftp_root_mapping": {}},
         {"source_host": " "},
         {"username": " "},

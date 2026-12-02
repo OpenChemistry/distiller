@@ -284,7 +284,7 @@ async def test_process_submit_job_event_filters_only_configured_source_host(mock
         progress=100,
         locations=[
             RestLocation(host="arina-linux", path='/mnt/data/target_file.h5'),
-            RestLocation(host="backup-server", path="E:\\backup\\backup_file.h5"),
+            RestLocation(host="backup-server", path="/srv/backup/backup_file.h5"),
             RestLocation(host="perlmutter", path="/global/cfs/existing_file.h5"),
         ],
         created=created_dt,

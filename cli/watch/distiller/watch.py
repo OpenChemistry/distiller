@@ -154,11 +154,7 @@ async def shutdown(
     observer: Optional[Observer] = None,
 ) -> None:
     if signal is not None:
-        try:
-            signal_name = Signals(signal).name
-        except Exception:
-            signal_name = getattr(signal, "name", str(signal))
-        logger.info(f"Received exit signal {signal_name}...")
+        logger.info(f"Received exit signal {Signals(signal).name}...")
 
     if observer is not None and observer.is_alive():
         await _stop_observer(observer, loop, timeout=5.0)
@@ -175,11 +171,6 @@ async def shutdown(
 
     logger.info("Stopping event loop.")
     loop.stop()
-
-
-async def _windows_wakeup() -> None:
-    while True:
-        await asyncio.sleep(0.5)
 
 
 def main() -> None:
@@ -205,31 +196,8 @@ def main() -> None:
             )
         return _shutdown_task
 
-    # Install signal handlers and Windows wakeup task BEFORE startup
-    if platform.system() == "Windows":
-        # On Windows, asyncio event loop blocks in GetQueuedCompletionStatus
-        # with INFINITE timeout when idle, which prevents the main thread
-        # from processing Ctrl-C (SIGINT). A periodic wakeup task ensures
-        # signals are processed promptly.
-        loop.create_task(_windows_wakeup())
-
-        def _windows_signal_handler(signal, frame):
-            if loop.is_running():
-                loop.call_soon_threadsafe(_trigger_shutdown, signal)
-
-        signals_to_handle = [signal.SIGINT, signal.SIGTERM]
-        if hasattr(signal, "SIGBREAK"):
-            signals_to_handle.append(signal.SIGBREAK)
-
-        for s in signals_to_handle:
-            try:
-                signal.signal(s, _windows_signal_handler)
-            except (ValueError, AttributeError):
-                pass
-    else:
-        signals = (signal.SIGHUP, signal.SIGTERM, signal.SIGINT)
-        for s in signals:
-            loop.add_signal_handler(s, _trigger_shutdown, s)
+    for s in (signal.SIGHUP, signal.SIGTERM, signal.SIGINT):
+        loop.add_signal_handler(s, _trigger_shutdown, s)
 
     async def _start():
         nonlocal observer, startup_error
@@ -241,8 +209,6 @@ def main() -> None:
             )
             loop.create_task(monitor(microscope_id, queue))
             await watch_task
-        except (asyncio.CancelledError, KeyboardInterrupt):
-            raise
         except Exception as exc:
             startup_error = exc
             logger.exception("Failed to start watch service.")
@@ -252,11 +218,6 @@ def main() -> None:
 
     try:
         loop.run_forever()
-    except KeyboardInterrupt:
-        logger.info("Received KeyboardInterrupt...")
-        task = _trigger_shutdown(signal.SIGINT)
-        if not task.done():
-            loop.run_until_complete(task)
     finally:
         if not loop.is_closed():
             try:

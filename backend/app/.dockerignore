@@ -1,0 +1,9 @@
+# Settings come from ConfigMaps and Secrets. Never bake local env files.
+.env
+*.env
+
+**/__pycache__
+.pytest_cache
+*.swp
+patch
+docker-compose*.yml

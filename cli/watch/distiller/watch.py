@@ -6,8 +6,8 @@ import signal
 import sys
 from datetime import datetime
 from logging.handlers import RotatingFileHandler
-from typing import List
-import platform
+from signal import Signals
+from typing import List, Optional
 
 import aiohttp
 
@@ -23,7 +23,11 @@ from schemas import FileSystemEvent as FileSystemEventModel
 from schemas import SyncEvent, Microscope
 from watchdog.events import (EVENT_TYPE_MODIFIED, EVENT_TYPE_CREATED)
 
-if settings.POLL or settings.MODE in [WatchMode.SCAN_4D_FILES, WatchMode.SCAN_4D_HAADF_FILES]:
+if settings.POLL or settings.MODE in [
+    WatchMode.SCAN_4D_FILES,
+    WatchMode.SCAN_4D_HAADF_FILES,
+    WatchMode.ARINA_SCAN_FILES,
+]:
     from watchdog.observers.polling import PollingObserver as Observer
 else:
     from watchdog.observers import Observer
@@ -41,14 +45,19 @@ def get_host():
     return host
 
 
-async def watch(host: str,
-    microscope_id: int, dirs: List[str], queue: asyncio.Queue, loop: asyncio.BaseEventLoop
+async def watch(
+    host: str,
+    microscope_id: int,
+    dirs: List[str],
+    queue: asyncio.Queue,
+    loop: asyncio.BaseEventLoop,
+    observer: Observer,
 ) -> None:
     handler = AIOEventHandler(queue, loop)
 
-    observer = Observer()
     for d in dirs:
         observer.schedule(handler, str(d), recursive=settings.RECURSIVE)
+    observer.daemon = True
     observer.start()
 
     if settings.SYNC:
@@ -69,6 +78,9 @@ def get_mode_handler(mode: WatchMode, session: aiohttp.ClientSession, microscope
     elif mode == WatchMode.SCAN_FILES:
         from modes.scan_files import ScanFilesModeHandler
         return ScanFilesModeHandler(microscope_id, host, session)
+    elif mode == WatchMode.ARINA_SCAN_FILES:
+        from modes.arina_scan_files import ArinaScanFilesModeHandler
+        return ArinaScanFilesModeHandler(microscope_id, host, session)
     else:
         raise Exception(f"Unrecognized mode: {mode}")
 
@@ -102,20 +114,45 @@ async def get_microscope_id(name: str) -> int:
 
         return microscope.id
 
-async def shutdown(signal, loop, monitor_task):
-    logger.info(f"Received exit signal {signal.name}...")
-    logger.info(f"Canceling monitoring task.")
-    monitor_task.cancel()
+def _stop_observer(observer: Observer) -> None:
+    logger.info("Stopping observer.")
+    try:
+        observer.stop()
+        observer.join(timeout=5.0)
+    except Exception:
+        logger.exception("Error stopping observer.")
+    if observer.is_alive():
+        logger.warning("Observer cleanup timed out.")
 
-    tasks = [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
-    logger.info(f"Waiting for {len(tasks)} to complete.")
-    await asyncio.gather(*tasks)
-    logger.info(f"Stopping event loop.")
-    loop = asyncio.get_event_loop()
+
+async def shutdown(
+    loop: asyncio.AbstractEventLoop,
+    signal=None,
+    observer: Optional[Observer] = None,
+) -> None:
+    if signal is not None:
+        logger.info(f"Received exit signal {Signals(signal).name}...")
+
+    if observer is not None and observer.is_alive():
+        _stop_observer(observer)
+
+    tasks = [t for t in asyncio.all_tasks(loop) if t is not asyncio.current_task()]
+    if tasks:
+        logger.info(f"Waiting for {len(tasks)} tasks to complete.")
+        for t in tasks:
+            t.cancel()
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+        for res in results:
+            if isinstance(res, Exception):
+                logger.error("Error during task cancellation: %s", res)
+
+    logger.info("Stopping event loop.")
     loop.stop()
 
-def main():
-    loop = asyncio.get_event_loop()
+
+def main() -> None:
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
 
     queue = asyncio.Queue()
 
@@ -123,20 +160,52 @@ def main():
     logger.info(f"Watch mode: {settings.MODE}")
     logger.info(f"Using: {Observer.__name__}")
     logger.info(f"Microscopy: {settings.MICROSCOPE}")
-    microscope_id = asyncio.run(get_microscope_id(settings.MICROSCOPE))
 
-    loop.create_task(watch(get_host(), microscope_id, settings.WATCH_DIRECTORIES, queue, loop))
-    monitor_task = loop.create_task(monitor(microscope_id, queue))
+    observer: Optional[Observer] = None
+    _shutdown_task: Optional[asyncio.Task] = None
+    startup_error: Optional[BaseException] = None
 
-    # Install signal handler ( not in Windows )
-    if platform.system() != "Windows":
-        signals = (signal.SIGHUP, signal.SIGTERM, signal.SIGINT)
-        for s in signals:
-            loop.add_signal_handler(
-                s, lambda s=s: asyncio.create_task(shutdown(s, loop, monitor_task))
+    def _trigger_shutdown(signal=None) -> asyncio.Task:
+        nonlocal _shutdown_task
+        if _shutdown_task is None:
+            _shutdown_task = loop.create_task(
+                shutdown(loop, signal, observer)
             )
+        return _shutdown_task
 
-    loop.run_forever()
+    for s in (signal.SIGHUP, signal.SIGTERM, signal.SIGINT):
+        loop.add_signal_handler(s, _trigger_shutdown, s)
+
+    async def _start():
+        nonlocal observer, startup_error
+        try:
+            microscope_id = await get_microscope_id(settings.MICROSCOPE)
+            observer = Observer()
+            watch_task = loop.create_task(
+                watch(get_host(), microscope_id, settings.WATCH_DIRECTORIES, queue, loop, observer)
+            )
+            loop.create_task(monitor(microscope_id, queue))
+            await watch_task
+        except Exception as exc:
+            startup_error = exc
+            logger.exception("Failed to start watch service.")
+            _trigger_shutdown(None)
+
+    loop.create_task(_start())
+
+    try:
+        loop.run_forever()
+    finally:
+        if not loop.is_closed():
+            try:
+                loop.run_until_complete(loop.shutdown_asyncgens())
+            except Exception:
+                logger.exception("Error shutting down async generators.")
+            loop.close()
+
+    if startup_error is not None:
+        raise startup_error
+
 
 if __name__ == "__main__":
     main()

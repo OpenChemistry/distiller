@@ -14,5 +14,5 @@ DEST_DIR=`echo "{{dest_dir}}" |  sed 's/\/\//\//g'`
 
 mkdir -p $DEST_DIR
 
-{{settings.JOB_BBCP_EXECUTABLE_PATH}} -z -f -V -s {{settings.JOB_BBCP_NUMBER_OF_STREAMS}} -I _ncem_files_{{job.id}}_$SLURM_PROCID.txt $DEST_DIR
+{{settings.JOB_BBCP_EXECUTABLE_PATH}} -n -z -f -V -s {{settings.JOB_BBCP_NUMBER_OF_STREAMS}} -I _ncem_files_{{job.id}}_$SLURM_PROCID.txt $DEST_DIR
 

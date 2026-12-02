@@ -66,7 +66,7 @@ async def upload_haadf_dm4(file: UploadFile) -> None:
 
 async def upload_haadf_image(db: Session, file: UploadFile) -> None:
     format = settings.IMAGE_FORMAT
-    scan_regex = re.compile(f"^([0-9]*)\.{format}")
+    scan_regex = re.compile(rf"^([0-9]*)\.{format}")
 
     # Extract out the scan ids
     match = scan_regex.match(file.filename)

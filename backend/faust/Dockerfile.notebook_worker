@@ -1,5 +1,6 @@
 
-FROM openchemistry/distiller-faust-base:latest
+ARG BASE_IMAGE=openchemistry/distiller-faust-base:8470af4@sha256:d53e12c4cf9f6e76f467a4f19394b22572064ba22e0cb833ece4ad629cedd198
+FROM ${BASE_IMAGE}
 
 WORKDIR /app
 
@@ -12,7 +13,6 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY *.py /app/
-COPY *.env /app/
 COPY templates/ /app/templates/
 
 ENV WORKER=notebook

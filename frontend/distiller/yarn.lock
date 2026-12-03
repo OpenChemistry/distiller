@@ -1100,10 +1100,10 @@ hoist-non-react-statics@^3.3.0, hoist-non-react-statics@^3.3.1:
   dependencies:
     react-is "^16.7.0"
 
-humanize-duration@^3.36.0:
-  version "3.36.0"
-  resolved "https://registry.yarnpkg.com/humanize-duration/-/humanize-duration-3.36.0.tgz#197286423169f98e6b19c2f6bc085d941ad07a65"
-  integrity sha512-z7zl0LBFbuQSxTdVRkim+11eIpwnaw6neLQWLuCxBA5D+nzY+hQQH8/zEfMXe8lTaTP5vrV0iGPsUr9LhZ+xOw==
+humanize-duration@^3.36.1:
+  version "3.36.1"
+  resolved "https://registry.yarnpkg.com/humanize-duration/-/humanize-duration-3.36.1.tgz#93a5c482add88b076dc918aedf812e870309ee10"
+  integrity sha512-bbbopuTnTvONUt3jFcYkxOnMmQL3XlYpi1zCE9h3GgjrwvoYZ3FGE5T0BTmp+QPNvfVOg/rmRfU+oTNr2eQfhQ==
 
 ignore@^7.0.5:
   version "7.0.5"

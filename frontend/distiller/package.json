@@ -20,7 +20,7 @@
     "@types/react-dom": "^18.2.19",
     "@types/react-redux": "^7.1.35",
     "@types/react-router-dom": "^5.3.3",
-    "eta": "^4.6.0",
+    "eta": "^4.6.1",
     "fetch-mock": "^12.6.0",
     "humanize-duration": "^3.36.1",
     "lodash": "^4.18.1",

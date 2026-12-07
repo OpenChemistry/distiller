@@ -8,4 +8,4 @@ tenacity
 h5py
 matplotlib
 ncempy
-pydantic-settings>=2.16.3,<3
+pydantic-settings>=2.16.4,<3

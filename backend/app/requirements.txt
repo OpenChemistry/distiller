@@ -5,7 +5,7 @@ pyjwt[crypto]
 bcrypt
 sqlalchemy
 pydantic>=2.14.4,<3
-pydantic-settings>=2.16.3,<3
+pydantic-settings>=2.16.4,<3
 psycopg2-binary
 aiokafka
 alembic
